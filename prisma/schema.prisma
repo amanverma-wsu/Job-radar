@@ -1,0 +1,88 @@
+// Prisma schema for Job Radar.
+// Run `npx prisma migrate dev --name init` after editing.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AtsType {
+  GREENHOUSE
+  LEVER
+  ASHBY
+  WORKDAY
+  CUSTOM
+}
+
+enum NotificationType {
+  BROWSER
+  DISCORD
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Company {
+  id                   String    @id @default(cuid())
+  name                 String
+  careersUrl           String
+  atsType              AtsType
+  // ATS-specific identifier. For Greenhouse this is the board token
+  // (e.g. "airbnb"), for Lever the org slug, for Ashby the job board name.
+  atsIdentifier        String
+  checkIntervalSeconds Int       @default(600)
+  isFavorite           Boolean   @default(false)
+  isEnabled            Boolean   @default(true)
+  lastCheckedAt        DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  jobs                 Job[]
+
+  @@index([isEnabled])
+  @@index([isFavorite])
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  companyId    String
+  sourceJobId  String
+  title        String
+  location     String?
+  department   String?
+  applyUrl     String
+  postedAt     DateTime?
+  firstSeenAt  DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  contentHash  String
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@unique([companyId, sourceJobId])
+  @@index([firstSeenAt])
+  @@index([isActive])
+  @@index([companyId])
+}
+
+model Notification {
+  id     String             @id @default(cuid())
+  jobId  String
+  type   NotificationType
+  sentAt DateTime           @default(now())
+  status NotificationStatus @default(PENDING)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
